@@ -28,8 +28,35 @@ jobs:
           flutter create . --platforms=android --project-name=qr_car_id --org=com.qrcarid
           cp /tmp/main.dart.bak lib/main.dart
           cp /tmp/pubspec.yaml.bak pubspec.yaml
+          sed -i 's/android:label="[^"]*"/android:label="Car QR"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/adaptive_icon_foreground: "icon.png"/adaptive_icon_foreground: "icon_foreground.png"/' pubspec.yaml
+
+      - name: Prepare icons
+        run: |
+          pip install pillow
+          python3 - << 'PY'
+          import glob
+          from PIL import Image, ImageDraw
+          files = glob.glob('file_*') or glob.glob('icon.png')
+          im = Image.open(files[0]).convert('RGBA')
+          side = min(im.size)
+          left = (im.width - side) // 2
+          top = (im.height - side) // 2
+          im = im.crop((left, top, left + side, top + side))
+          im.resize((1024, 1024), Image.LANCZOS).save('icon.png')
+          S = 1024
+          L = int(S * 0.62)
+          logo = im.resize((L, L), Image.LANCZOS)
+          mask = Image.new('L', (L, L), 0)
+          ImageDraw.Draw(mask).rounded_rectangle((0, 0, L - 1, L - 1), radius=int(L * 0.2), fill=255)
+          logo.putalpha(mask)
+          canvas = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+          canvas.paste(logo, ((S - L) // 2, (S - L) // 2), logo)
+          canvas.save('icon_foreground.png')
+          PY
 
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
